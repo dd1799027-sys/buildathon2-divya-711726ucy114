@@ -21,7 +21,7 @@ RED = (255, 60, 60)
 
 
 class Basket:
-    def _init_(self):
+    def __init__(self):
         self.width = 100
         self.height = 30
         self.x = WIDTH // 2 - self.width // 2
@@ -42,7 +42,7 @@ class Basket:
 
 
 class Star:
-    def _init_(self, speed):
+    def __init__(self, speed):
         self.size = 20
         self.x = random.randint(self.size, WIDTH - self.size)
         self.y = -self.size
