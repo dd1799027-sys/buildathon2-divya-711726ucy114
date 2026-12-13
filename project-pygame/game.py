@@ -1,107 +1,128 @@
-"""
-My Buildathon 2 project (Pygame)
-TODO: change this line to your game's name
-
-Run (terminal inside the project-pygame folder):
-    python game.py
-
-This boilerplate already works: a start screen, a player you move with the arrow keys,
-and a game-over screen. Fill in the TODOs to turn it into YOUR game.
-
-Game states:  "start"  ->  SPACE  ->  "playing"  ->  (your rule)  ->  "game_over"  ->  SPACE  ->  "playing"
-"""
-import random      # for random positions: random.randint(0, WIDTH - 40)
-
 import pygame
+import random
+import sys
 
-# ---------- Setup ----------
 pygame.init()
-WIDTH, HEIGHT = 800, 600
+
+# Screen setup
+WIDTH, HEIGHT = 600, 700
 screen = pygame.display.set_mode((WIDTH, HEIGHT))
-pygame.display.set_caption("My Game")          # TODO: your game's name
+pygame.display.set_caption("Star Catcher")
 clock = pygame.time.Clock()
 font = pygame.font.SysFont(None, 36)
-big_font = pygame.font.SysFont(None, 80)
+big_font = pygame.font.SysFont(None, 72)
 
-# Colours (R, G, B). TODO: choose your own
-BG = (24, 26, 38)
+# Colors
+BLACK = (10, 10, 30)
 WHITE = (255, 255, 255)
-PLAYER_COLOR = (80, 200, 255)
-GOLD = (255, 210, 0)
+YELLOW = (255, 220, 0)
+BROWN = (160, 100, 40)
+RED = (255, 60, 60)
 
-PLAYER_SPEED = 7
+
+class Basket:
+    def _init_(self):
+        self.width = 100
+        self.height = 30
+        self.x = WIDTH // 2 - self.width // 2
+        self.y = HEIGHT - 60
+        self.speed = 8
+
+    def move(self, keys):
+        if keys[pygame.K_LEFT] and self.x > 0:
+            self.x -= self.speed
+        if keys[pygame.K_RIGHT] and self.x < WIDTH - self.width:
+            self.x += self.speed
+
+    def draw(self):
+        pygame.draw.rect(screen, BROWN, (self.x, self.y, self.width, self.height), border_radius=8)
+
+    def rect(self):
+        return pygame.Rect(self.x, self.y, self.width, self.height)
 
 
-def reset_game():
-    """Set every game variable back to its starting value (start and restart)."""
-    global player, score
-    player = pygame.Rect(WIDTH // 2 - 25, HEIGHT - 80, 50, 50)
+class Star:
+    def _init_(self, speed):
+        self.size = 20
+        self.x = random.randint(self.size, WIDTH - self.size)
+        self.y = -self.size
+        self.speed = speed
+
+    def fall(self):
+        self.y += self.speed
+
+    def draw(self):
+        pygame.draw.circle(screen, YELLOW, (self.x, int(self.y)), self.size // 2)
+
+    def rect(self):
+        return pygame.Rect(self.x - self.size // 2, self.y - self.size // 2, self.size, self.size)
+
+
+def draw_text(text, fnt, color, x, y, center=False):
+    img = fnt.render(text, True, color)
+    pos = img.get_rect(center=(x, y)) if center else (x, y)
+    screen.blit(img, pos)
+
+
+def main():
+    basket = Basket()
+    stars = []
     score = 0
-    # TODO: reset your own variables here too (list of enemies, lives, timer...)
-    # Remember to add their names to the "global" line above.
+    lives = 3
+    star_speed = 4
+    spawn_timer = 0
+    game_over = False
+
+    while True:
+        clock.tick(60)
+
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                pygame.quit()
+                sys.exit()
+            if event.type == pygame.KEYDOWN and game_over:
+                if event.key == pygame.K_r:
+                    return main()  # restart
+
+        screen.fill(BLACK)
+
+        if not game_over:
+            keys = pygame.key.get_pressed()
+            basket.move(keys)
+
+            # Spawn stars
+            spawn_timer += 1
+            if spawn_timer >= 40:
+                stars.append(Star(star_speed))
+                spawn_timer = 0
+
+            # Update stars
+            for star in stars[:]:
+                star.fall()
+                if star.rect().colliderect(basket.rect()):
+                    stars.remove(star)
+                    score += 1
+                    # Increase difficulty every 5 points
+                    if score % 5 == 0:
+                        star_speed += 0.5
+                elif star.y > HEIGHT:
+                    stars.remove(star)
+                    lives -= 1
+                    if lives <= 0:
+                        game_over = True
+
+            basket.draw()
+            for star in stars:
+                star.draw()
+
+            draw_text(f"Score: {score}", font, WHITE, 10, 10)
+            draw_text(f"Lives: {lives}", font, RED, WIDTH - 120, 10)
+        else:
+            draw_text("GAME OVER", big_font, RED, WIDTH // 2, HEIGHT // 2 - 40, center=True)
+            draw_text(f"Final Score: {score}", font, WHITE, WIDTH // 2, HEIGHT // 2 + 20, center=True)
+            draw_text("Press R to restart", font, WHITE, WIDTH // 2, HEIGHT // 2 + 70, center=True)
+
+        pygame.display.flip()
 
 
-def draw_text(text, the_font, color, center_y):
-    """Draw text centred horizontally at height center_y."""
-    surface = the_font.render(text, True, color)
-    screen.blit(surface, surface.get_rect(center=(WIDTH // 2, center_y)))
-
-
-reset_game()
-state = "start"
-running = True
-
-# ---------- Game loop ----------
-while running:
-    # ===== 1. EVENTS =====
-    for event in pygame.event.get():
-        if event.type == pygame.QUIT:
-            running = False
-        if event.type == pygame.KEYDOWN and event.key == pygame.K_SPACE:
-            if state in ("start", "game_over"):
-                reset_game()
-                state = "playing"
-        # TEMPORARY: press Q to test the game-over screen. Remove it when you add your own rule.
-        if event.type == pygame.KEYDOWN and event.key == pygame.K_q and state == "playing":
-            state = "game_over"
-
-    # ===== 2. UPDATE =====
-    if state == "playing":
-        keys = pygame.key.get_pressed()
-        if keys[pygame.K_LEFT]:
-            player.x -= PLAYER_SPEED
-        if keys[pygame.K_RIGHT]:
-            player.x += PLAYER_SPEED
-        if keys[pygame.K_UP]:
-            player.y -= PLAYER_SPEED
-        if keys[pygame.K_DOWN]:
-            player.y += PLAYER_SPEED
-        player.clamp_ip(screen.get_rect())      # stay inside the window
-
-        # TODO: move your objects (falling items, enemies, bullets...)
-        # TODO: check collisions with player.colliderect(other_rect)
-        # TODO: change the score:  score += 1
-        # TODO: your game-over rule, e.g.  if lives == 0: state = "game_over"
-
-    # ===== 3. DRAW =====
-    screen.fill(BG)
-
-    if state == "start":
-        draw_text("MY GAME", big_font, GOLD, 230)              # TODO: your game's name
-        draw_text("Arrow keys to move", font, WHITE, 320)      # TODO: your instructions
-        draw_text("Press SPACE to start", font, WHITE, 370)
-
-    elif state == "playing":
-        pygame.draw.rect(screen, PLAYER_COLOR, player, border_radius=8)
-        # TODO: draw your objects here
-        screen.blit(font.render(f"Score: {score}", True, WHITE), (10, 10))
-
-    else:  # game_over
-        draw_text("GAME OVER", big_font, (255, 90, 90), 230)
-        draw_text(f"Score: {score}", font, WHITE, 320)
-        draw_text("Press SPACE to play again", font, WHITE, 370)
-
-    pygame.display.flip()
-    clock.tick(60)
-
-pygame.quit()
+main()
